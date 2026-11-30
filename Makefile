@@ -38,6 +38,15 @@ LIBS += $(libgmp)
 default: lib
 all: lib-all
 
+include make/simd.mk
+
+.PHONY: check-simd
+check-simd: $(SIMD_ROOT)/.build/simd-test
+	$<
+
+$(SIMD_ROOT)/.build/simd-test: tests/simd-test.c $(SIMD_DEPS)
+	$(CC) -std=gnu2x -O2 -Wall -Wextra $(SIMD_FLAGS) $< -o $@
+
 
 THIRD_PARTY_DIR = third_party
 
@@ -193,8 +202,8 @@ HASH_INC = \
 	$(HASH_DIR)/src/hash.h
 HASH_SRC = $(HASH_DIR)/src/hash.c
 
-libhash.so: $(HASH_INC) $(HASH_SRC) src/hexl_shared.o libhexl_wrapper.so
-	$(CC) $(CFLAGS) -I$(HASH_DIR)/src -I$(HEXL_DIR)/hexl/include -fPIC -shared -o $@ $(HASH_SRC) $(LIBS) libhexl_wrapper.so src/hexl_shared.o
+libhash.so: $(HASH_INC) $(HASH_SRC) src/hexl_shared.o libhexl_wrapper.so $(SIMD_DEPS)
+	$(CC) $(CFLAGS) $(SIMD_FLAGS) -I$(HASH_DIR)/src -I$(HEXL_DIR)/hexl/include -fPIC -shared -o $@ $(HASH_SRC) $(LIBS) libhexl_wrapper.so src/hexl_shared.o
 
 libhexl_wrapper.so: $(HASH_DIR)/src/hexl_wrapper.cpp $(HEXL_DIR) src/hexl_shared.o
 	 $(CXX) $(CFLAGS) -I$(HASH_DIR)/src -I$(HEXL_DIR)/hexl/include -fPIC -shared -o $@ $< src/hexl_shared.o $(LIBS)
@@ -258,14 +267,30 @@ LABRADOR_SRC = \
 	$(LABRADOR_DIR)/labrados_python.c \
 	$(LABRADOR_DIR)/timing.c
 
-liblabrador32.so: $(LABRADOR_SRC) $(LABRADOR_INC)
-	$(CC) $(LABRADOR_CFLAGS) -I$(LABRADOR_DIR) -DLOGQ=32 -shared -fvisibility=hidden -fPIC -o liblabrador32.so $(LABRADOR_SRC) $(LABRADOR_LIBS)
+.PHONY: check-simd-backends
+check-simd-backends: check-simd $(SIMD_ROOT)/.build/aes-test $(SIMD_ROOT)/.build/poly-test $(SIMD_ROOT)/.build/labrador-smoke $(SIMD_ROOT)/.build/hash-simd-test
+	python3 tests/check-simd-backends.py $(SIMD_ROOT)/.build/aes-test $(SIMD_ROOT)/.build/poly-test $(SIMD_ROOT)/.build/labrador-smoke $(SIMD_ROOT)/.build/hash-simd-test
 
-liblabrador36.so: $(LABRADOR_SRC) $(LABRADOR_INC)
-	$(CC) $(LABRADOR_CFLAGS) -I$(LABRADOR_DIR) -DLOGQ=36 -shared -fvisibility=hidden -fPIC -o liblabrador36.so $(LABRADOR_SRC) $(LABRADOR_LIBS)
+$(SIMD_ROOT)/.build/hash-simd-test: tests/hash-simd-test.c $(HASH_SRC) $(HASH_INC) $(SIMD_DEPS) libhexl_wrapper.so
+	$(CC) $(CFLAGS) $(SIMD_FLAGS) -I$(HASH_DIR)/src $< -L. -lhexl_wrapper -Wl,-rpath,'$$ORIGIN/..' $(LIBS) -o $@
 
-liblabrador38.so: $(LABRADOR_SRC) $(LABRADOR_INC)
-	$(CC) $(LABRADOR_CFLAGS) -I$(LABRADOR_DIR) -DLOGQ=38 -shared -fvisibility=hidden -fPIC -o liblabrador38.so $(LABRADOR_SRC) $(LABRADOR_LIBS)
+$(SIMD_ROOT)/.build/aes-test: $(LABRADOR_DIR)/test_aesctr.c $(SIMD_DEPS) $(LABRADOR_SRC) $(LABRADOR_INC)
+	$(CC) $(LABRADOR_CFLAGS) $(SIMD_FLAGS) -I$(LABRADOR_DIR) $< $(LABRADOR_DIR)/aesctr.c $(LABRADOR_DIR)/randombytes.c $(LABRADOR_DIR)/cpucycles.c -o $@ -lcrypto
+
+$(SIMD_ROOT)/.build/poly-test: $(LABRADOR_DIR)/test_poly.c $(SIMD_DEPS) $(LABRADOR_SRC) $(LABRADOR_INC)
+	$(CC) $(LABRADOR_CFLAGS) $(SIMD_FLAGS) -I$(LABRADOR_DIR) $< $(LABRADOR_DIR)/data.c $(LABRADOR_DIR)/poly.c $(LABRADOR_DIR)/ntt.c $(LABRADOR_DIR)/aesctr.c $(LABRADOR_DIR)/fips202.c $(LABRADOR_DIR)/randombytes.c $(LABRADOR_DIR)/gaussian.c -o $@ $(LABRADOR_LIBS)
+
+$(SIMD_ROOT)/.build/labrador-smoke: tests/labrador-smoke.c $(LABRADOR_DIR)/test_dachshund.c $(LABRADOR_DIR)/test_constraints_setup.c $(LABRADOR_DIR)/test_proofsystem_setup.c $(SIMD_DEPS) $(LABRADOR_SRC) $(LABRADOR_INC)
+	$(CC) $(LABRADOR_CFLAGS) $(SIMD_FLAGS) -I$(LABRADOR_DIR) $< $(LABRADOR_DIR)/test_constraints_setup.c $(LABRADOR_DIR)/test_proofsystem_setup.c $(LABRADOR_SRC) -o $@ $(LABRADOR_LIBS)
+
+liblabrador32.so: $(LABRADOR_SRC) $(LABRADOR_INC) $(SIMD_DEPS)
+	$(CC) $(LABRADOR_CFLAGS) $(SIMD_FLAGS) -I$(LABRADOR_DIR) -DLOGQ=32 -shared -fvisibility=hidden -fPIC -o liblabrador32.so $(LABRADOR_SRC) $(LABRADOR_LIBS)
+
+liblabrador36.so: $(LABRADOR_SRC) $(LABRADOR_INC) $(SIMD_DEPS)
+	$(CC) $(LABRADOR_CFLAGS) $(SIMD_FLAGS) -I$(LABRADOR_DIR) -DLOGQ=36 -shared -fvisibility=hidden -fPIC -o liblabrador36.so $(LABRADOR_SRC) $(LABRADOR_LIBS)
+
+liblabrador38.so: $(LABRADOR_SRC) $(LABRADOR_INC) $(SIMD_DEPS)
+	$(CC) $(LABRADOR_CFLAGS) $(SIMD_FLAGS) -I$(LABRADOR_DIR) -DLOGQ=38 -shared -fvisibility=hidden -fPIC -o liblabrador38.so $(LABRADOR_SRC) $(LABRADOR_LIBS)
 
 
 #### lib lazer

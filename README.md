@@ -10,7 +10,7 @@ and run lazer:
 
 - Linux amd64 / x86-64 system
 - kernel version >= 4.18
-- avx512 and aes instruction set extensions
+- AVX2, FMA and AES instruction set extensions; AVX-512 is optional (see below)
 - gcc compiler >= 13.2
 - make >= 4.2, cmake >= 3.26
 - sagemath >= 10.2
@@ -19,6 +19,41 @@ and run lazer:
 The following software is required to build the documentation:
 
  - sphinx >= 5.3 and the sphinxcontrib-bibtex package
+
+CPU selection
+-------------
+
+Build from this repository's root. `make all` selects the original AVX-512
+implementation when the build CPU supports all of Labrador's required
+extensions (F, BW, DQ, VL, VBMI, VBMI2, VNNI, and VAES). Otherwise it selects
+the portable instruction implementation, using AVX2 and scalar operations.
+The complete library still requires AVX2, FMA and AES for its existing Falcon
+and AES code; this is not a port to older x86 CPUs or other architectures.
+
+```
+make simd-info                       # show the selected implementation
+make -j2 all                         # automatic selection (SIMD=auto)
+make -j2 all SIMD=portable           # force compatible instructions
+make -j2 all SIMD=avx512             # force original AVX-512 instructions
+make -j2 check-simd-backends          # instruction, AES, polynomial, proof and hash checks
+```
+
+Selection happens at **build time**, not when the library is loaded. Rebuild
+on each destination machine: these builds use `-march=native`. A forced
+`SIMD=avx512` build must only be run on a CPU/OS supporting all required
+instructions. Changing SIMD modes automatically rebuilds the affected targets.
+Do not build different modes concurrently in the same checkout.
+
+The portable path uses bundled, pinned SIMDe headers plus compatibility
+helpers for missing instructions; native builds bypass them. The cryptographic
+algorithms and proof parameters are unchanged. Record the selected SIMD mode
+with benchmark results: portable timings are not native AVX-512 timings.
+
+The standalone `src/lattice-hash` Makefile accepts the same flags. The upstream
+`src/labrados` submodule Makefile is unmodified; use the root targets above for
+the portable build and its tests. Existing Python Labrador binding declarations
+have a separate known layout mismatch and are not validated by these native
+tests; do not treat a successful native build as validation of those bindings.
 
 The package was tested on Ubuntu 20.04 LTS and RHEL 8.10
 with an 11th Gen Intel Core i7-11850H @ 2.50GHz and

@@ -1,8 +1,10 @@
 CC = g++
 GCC = gcc
+.DEFAULT_GOAL := all
+include ../../make/simd.mk
 INCLUDE_DIRS = ./src/hexl/hexl/include/
 FLAGS = -Wall -Wno-unused-function -Wno-unused-result -funroll-all-loops \
-        -march=native -lm -Wno-sign-compare -Wno-write-strings -mavx512f -mavx512dq
+        -march=native -lm -Wno-sign-compare -Wno-write-strings
 OPT_FLAGS = -O3 -fwhole-program -flto $(FLAGS)
 DEBUG_FLAGS = -O0 -g $(FLAGS)
 LD_LIBS = hexl
@@ -35,8 +37,8 @@ $(GENERATOR_BIN): $(GENERATOR_SRC) $(HEXLLIB)
 $(DATA_HEADER): $(GENERATOR_BIN)
 	LD_LIBRARY_PATH=. ./$(GENERATOR_BIN)
 
-$(HASH_LIB): $(HASH_SRC) src/hash.h $(DATA_HEADER) $(HEXLLIB)
-	$(GCC) -std=c11 -fPIC -shared -o $@ $(HASH_SRC) $(HASH_LIB_FLAGS) -L. -lhexl_wrapper
+$(HASH_LIB): $(HASH_SRC) src/hash.h $(DATA_HEADER) $(HEXLLIB) $(SIMD_DEPS)
+	$(GCC) -std=c11 -fPIC -shared -o $@ $(HASH_SRC) $(HASH_LIB_FLAGS) $(SIMD_FLAGS) -L. -lhexl_wrapper
 
 $(TEST_BIN): src/test.c $(HASH_LIB) $(DATA_HEADER)
 	$(GCC) -std=c11 -o $@ src/test.c -L. -lhash -lhexl_wrapper 
