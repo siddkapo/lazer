@@ -6,7 +6,7 @@ CFLAGS_DEBUG = $(CFLAGS_WARN) -Og -ggdb3
 ADD_CPPFLAGS = -DNDEBUG
 
 CPPFLAGS += $(ADD_CPPFLAGS)
-LIBS = -lm $(HEXL_DIR)/build/hexl/lib64/libhexl.a -lstdc++
+LIBS = -lm $(HEXL_LIB) -lstdc++
 
 # honor user CFLAGS
 ifdef CFLAGS
@@ -173,13 +173,16 @@ $(FALCON_DIR)/vrfy_shared.o: $(FALCON_DIR)/vrfy.c $(FALCON_DIR)/config.h $(FALCO
 HEXL_SUBDIR = hexl-development
 HEXL_DIR = $(THIRD_PARTY_DIR)/$(HEXL_SUBDIR)
 HEXL_ZIP = $(HEXL_DIR).zip
+HEXL_LIB = $(HEXL_DIR)/build/hexl/lib64/libhexl.a
 
 $(HEXL_DIR): $(HEXL_ZIP)
 	cd $(THIRD_PARTY_DIR) && unzip $(HEXL_SUBDIR).zip
-	cd $(HEXL_DIR) && cmake -S . -B build -DHEXL_BENCHMARK=OFF -DHEXL_TESTING=OFF
+
+$(HEXL_LIB): $(HEXL_DIR)/CMakeLists.txt
+	cd $(HEXL_DIR) && cmake -S . -B build -DHEXL_BENCHMARK=OFF -DHEXL_TESTING=OFF -DCMAKE_INSTALL_LIBDIR=lib64 -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 	cd $(HEXL_DIR) && cmake --build build
-#	cd $(HEXL_DIR) && cmake -S . -B build -DHEXL_SHARED_LIB=ON
-#	cd $(HEXL_DIR) && cmake --build build
+
+$(HEXL_DIR)/CMakeLists.txt: | $(HEXL_DIR)
 
 #### lib hash 
 
@@ -194,7 +197,7 @@ libhash.so: $(HASH_INC) $(HASH_SRC) src/hexl_shared.o libhexl_wrapper.so
 	$(CC) $(CFLAGS) -I$(HASH_DIR)/src -I$(HEXL_DIR)/hexl/include -fPIC -shared -o $@ $(HASH_SRC) $(LIBS) libhexl_wrapper.so src/hexl_shared.o
 
 libhexl_wrapper.so: $(HASH_DIR)/src/hexl_wrapper.cpp $(HEXL_DIR) src/hexl_shared.o
-	 $(CC) $(CFLAGS) -I$(HASH_DIR)/src -I$(HEXL_DIR)/hexl/include -fPIC -shared -o $@ $< src/hexl_shared.o
+	 $(CXX) $(CFLAGS) -I$(HASH_DIR)/src -I$(HEXL_DIR)/hexl/include -fPIC -shared -o $@ $< src/hexl_shared.o $(LIBS)
 
 #### lib labrador
 
@@ -376,7 +379,7 @@ liblazer.a: src/lazer_static.o src/hexl_static.o $(FALCON_OBJ_STATIC)
 	ar rcs liblazer.a src/lazer_static.o src/hexl_static.o $(FALCON_OBJ_STATIC)
 
 liblazer.so: src/lazer_shared.o  src/hexl_shared.o $(FALCON_OBJ_SHARED)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -I. -shared -o liblazer.so src/lazer_shared.o src/hexl_shared.o $(FALCON_OBJ_SHARED)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -I. -shared -o liblazer.so src/lazer_shared.o src/hexl_shared.o $(FALCON_OBJ_SHARED) $(LIBS)
 
 src/lazer_static.o: $(LIBSOURCES) lazer.h $(FALCON_DIR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -I$(FALCON_DIR) -I. -c -o src/lazer_static.o src/lazer.c
@@ -384,10 +387,10 @@ src/lazer_static.o: $(LIBSOURCES) lazer.h $(FALCON_DIR)
 src/lazer_shared.o: $(LIBSOURCES) lazer.h $(FALCON_DIR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -I$(FALCON_DIR) -I. -c -fPIC -o src/lazer_shared.o src/lazer.c
 
-src/hexl_static.o: src/hexl.cpp src/hexl.h $(HEXL_DIR)
+src/hexl_static.o: src/hexl.cpp src/hexl.h $(HEXL_LIB)
 	$(CXX) $(CPPFLAGS) $(CFLAGS) -Isrc -I$(HEXL_DIR)/hexl/include -c -o src/hexl_static.o src/hexl.cpp
 
-src/hexl_shared.o: src/hexl.cpp src/hexl.h $(HEXL_DIR)
+src/hexl_shared.o: src/hexl.cpp src/hexl.h $(HEXL_LIB)
 	$(CXX) $(CPPFLAGS) $(CFLAGS) -Isrc -I$(HEXL_DIR)/hexl/include -c -fPIC -o src/hexl_shared.o src/hexl.cpp
 
 lazer.h: src/lazer-in1.h src/lazer-in2.h src/moduli.h config.h

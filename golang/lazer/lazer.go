@@ -1,8 +1,8 @@
 package lazer
 
 /*
-#cgo CFLAGS: -g -Wall -Wextra -I../../
-#cgo LDFLAGS: ./../liblazer.a -lmpfr -lgmp -lm
+#cgo CFLAGS: -g -Wall -Wextra -I${SRCDIR}/../../
+#cgo LDFLAGS: ${SRCDIR}/../../liblazer.a ${SRCDIR}/../../third_party/hexl-development/build/hexl/lib64/libhexl.a -lstdc++ -lmpfr -lgmp -lm
 
 #include <gmp.h>
 #include <mpfr.h>
