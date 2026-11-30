@@ -55,6 +55,8 @@ bench/run-bench
 
 third_party/Falcon-impl-20211101/
 third_party/hexl-development/
+third_party/simde-0.8.2/
+.build/
 
 docs/build/*
 
