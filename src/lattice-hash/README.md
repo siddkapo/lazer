@@ -14,20 +14,18 @@ polynomials for inspection or verification in SageMath.
 - `cmake` ≥ 3.5 and `make`.
 - Python 3 and SageMath (only needed for `verify.sage`).
 
-> **Note:** the Intel HEXL dependency lives as a submodule in `src/hexl`. Clone
-> with `--recursive` or run `git submodule update --init --recursive` before
-> building.
+For the integrated LaZer build, run `make libhash.so` from the LaZer root.
+The root Makefile builds Intel HEXL from the archive in `third_party`.
+The standalone steps below expect an Intel HEXL source checkout at `src/hexl`
+relative to this directory.
 
 ## Building
 
 ```bash
-# 1. Fetch the Intel HEXL submodule if you have not already
-git submodule update --init --recursive
-
-# 2. Build Intel HEXL inside src/hexl/build/
+# 1. Build Intel HEXL inside src/hexl/build/
 make hexl
 
-# 3. Build the wrapper, data generator, libhash, and the test driver
+# 2. Build the wrapper, data generator, libhash, and the test driver
 make all
 ```
 

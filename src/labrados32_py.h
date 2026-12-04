@@ -5,11 +5,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define LABRADOR32_N 64
+#define LABRADOR32_N 256
 #define LABRADOR32_K 6
 #define LABRADOR32_L 3
 
-typedef union{
+typedef union __attribute__((aligned(64))){
   __m512i v[LABRADOR32_N/32];
   int16_t c[LABRADOR32_N];
 } labrador32_vecn;
@@ -241,7 +241,7 @@ typedef struct _labrador32_lnp_params {
   size_t kappa_l2msis2;
   long double beta_l2msis2;
 
-  size_t k[5];
+  size_t k[4];
 
   size_t silen[5 + 1];        
   size_t slen;                
@@ -249,7 +249,7 @@ typedef struct _labrador32_lnp_params {
   size_t silen_max;           
   long double sibeta[5 + 1];
 
-  size_t v0ihatlen[5];
+  size_t v0ihatlen[4];
   size_t v0hatlen;
   size_t vtildelen;
 
@@ -276,13 +276,13 @@ typedef struct _labrador32_lnp_params {
 
   size_t srslen;
 
-  uint64_t z1sbetasq[6];
-  uint64_t z1vbetasq;
-  uint64_t z2sbetasq;
-  uint64_t z2vbetasq;
+  uint64_t z1s0betasq[6];
+  uint64_t z1s1betasq[6];
+  uint64_t z1v0betasq;
+  uint64_t z1v1betasq;
 
-  size_t off[28];
-  size_t len[28];
+  size_t off[22];
+  size_t len[22];
   size_t xbinlen;
   size_t wtlen;         
   size_t a2soff;

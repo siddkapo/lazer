@@ -395,13 +395,52 @@ TEXSOURCES = \
 lib-all: lazer.h lib-static-all lib-shared-all
 lib: lazer.h lib-static lib-shared
 
-lib-shared-all: lazer.h liblazer.so liblabrador32.so liblabrador36.so liblabrador38.so libhash.so
-lib-shared: lazer.h liblazer.so libhash.so
-lib-static-all: lazer.h liblazer.a
-lib-static: lazer.h liblazer.a
+lib-shared-all: lazer.h liblazer.so liblabrador32.so liblabrador36.so liblabrador38.so libhash.so libaggfalcon.so
+lib-shared: lazer.h liblazer.so libhash.so libaggfalcon.so
+lib-static-all: lazer.h liblazer.a libaggfalcon.a
+lib-static: lazer.h liblazer.a libaggfalcon.a
 
 liblazer.a: src/lazer_static.o src/hexl_static.o $(FALCON_OBJ_STATIC)
 	ar rcs liblazer.a src/lazer_static.o src/hexl_static.o $(FALCON_OBJ_STATIC)
+
+AGG_PRIVATE_SRC = $(LABRADOR_SRC) $(LABRADOR_DIR)/agg_backend.c
+AGG_PRIVATE_OBJ = $(patsubst $(LABRADOR_DIR)/%.c,$(SIMD_ROOT)/.build/agg-private/%.o,$(AGG_PRIVATE_SRC)) $(SIMD_ROOT)/.build/agg-private/agg_guard.o
+AGG_HEADERS = $(LABRADOR_DIR)/agg_falcon.h $(LABRADOR_DIR)/agg_internal.h $(LABRADOR_DIR)/agg_guard.h
+AGG_CFLAGS = $(filter-out -flto%,$(LABRADOR_CFLAGS)) $(SIMD_FLAGS) -fPIC -DLAZER_AGG_NATIVE -DLOGQ=38
+
+$(SIMD_ROOT)/.build/agg-private/%.o: $(LABRADOR_DIR)/%.c $(LABRADOR_INC) $(AGG_HEADERS) $(SIMD_DEPS)
+	@mkdir -p $(dir $@)
+	$(CC) $(AGG_CFLAGS) -I$(LABRADOR_DIR) -include $(LABRADOR_DIR)/agg_guard.h -c $< -o $@
+
+$(SIMD_ROOT)/.build/agg-private/agg_guard.o: $(LABRADOR_DIR)/agg_guard.c $(AGG_HEADERS)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -fPIC -fvisibility=hidden -I$(LABRADOR_DIR) -c $< -o $@
+
+$(SIMD_ROOT)/.build/agg_falcon_static.o: $(LABRADOR_DIR)/agg_falcon.c $(AGG_HEADERS) Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -fPIC -I$(LABRADOR_DIR) -c $< -o $@
+
+$(SIMD_ROOT)/.build/agg_falcon_shared.o: $(LABRADOR_DIR)/agg_falcon.c $(AGG_HEADERS)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -fPIC -I$(LABRADOR_DIR) -c $< -o $@
+
+$(SIMD_ROOT)/.build/agg_falcon_combined.o: $(SIMD_ROOT)/.build/agg_falcon_static.o $(AGG_PRIVATE_OBJ)
+	$(CC) -no-pie -r -o $@ $^
+	objcopy --keep-global-symbol=aggregate --keep-global-symbol=verify --keep-global-symbol=lazer_falcon_bytes_free $@
+
+libaggfalcon.a: $(SIMD_ROOT)/.build/agg_falcon_combined.o $(FALCON_OBJ_SHARED)
+	$(AR) rcs $@.tmp $^
+	mv $@.tmp $@
+
+libaggfalcon.so: $(SIMD_ROOT)/.build/agg_falcon_shared.o $(AGG_PRIVATE_OBJ) $(FALCON_OBJ_SHARED) $(LABRADOR_DIR)/agg_falcon.map
+	$(CC) $(CFLAGS) -shared -Wl,-Bsymbolic -Wl,--version-script=$(LABRADOR_DIR)/agg_falcon.map -o $@ $(SIMD_ROOT)/.build/agg_falcon_shared.o $(AGG_PRIVATE_OBJ) $(FALCON_OBJ_SHARED) $(LABRADOR_LIBS) -pthread
+
+.PHONY: check-agg-falcon
+check-agg-falcon: $(SIMD_ROOT)/.build/agg-falcon-test
+	$<
+
+$(SIMD_ROOT)/.build/agg-falcon-test: tests/agg-falcon-test.c $(LABRADOR_DIR)/agg_falcon.h libaggfalcon.a $(SIMD_DEPS)
+	$(CC) $(CFLAGS) $(SIMD_FLAGS) -I$(LABRADOR_DIR) -I$(FALCON_DIR) tests/agg-falcon-test.c libaggfalcon.a -o $@ $(LABRADOR_LIBS) -pthread
 
 liblazer.so: src/lazer_shared.o  src/hexl_shared.o $(FALCON_OBJ_SHARED)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -I. -shared -o liblazer.so src/lazer_shared.o src/hexl_shared.o $(FALCON_OBJ_SHARED) $(LIBS)
@@ -554,3 +593,23 @@ clean:
 	cd $(THIRD_PARTY_DIR) && rm -rf $(HEXL_SUBDIR)
 	cd tests && rm -f *.o *.dSYM && cd .. && rm -f $(TESTS) && rm -f sage-test.sage.py
 
+
+.PHONY: agg-falcon-bench
+agg-falcon-bench: $(SIMD_ROOT)/.build/agg-falcon-bench
+
+$(SIMD_ROOT)/.build/agg-falcon-bench: examples/agg-falcon-bench.c $(LABRADOR_DIR)/agg_falcon.h libaggfalcon.a
+	$(CC) $(CFLAGS) -I$(LABRADOR_DIR) -I$(FALCON_DIR) $< libaggfalcon.a -o $@ $(LABRADOR_LIBS) -pthread
+
+.PHONY: check-agg-guard check-agg-falcon-liboqs
+check-agg-guard: $(SIMD_ROOT)/.build/agg-guard-test
+	$<
+
+$(SIMD_ROOT)/.build/agg-guard-test: tests/agg-guard-test.c $(AGG_HEADERS) $(SIMD_ROOT)/.build/agg_falcon_static.o $(AGG_PRIVATE_OBJ) $(FALCON_OBJ_SHARED)
+	$(CC) $(CFLAGS) -I$(LABRADOR_DIR) -I$(FALCON_DIR) $< $(SIMD_ROOT)/.build/agg_falcon_static.o $(AGG_PRIVATE_OBJ) $(FALCON_OBJ_SHARED) -o $@ $(LABRADOR_LIBS) -pthread
+
+# Reuse the existing Fabric dependency; no files in Fabric are modified.
+LIBOQS_PREFIX ?= $(abspath ../fabric-lib-go/build/liboqs)
+check-agg-falcon-liboqs: libaggfalcon.so
+	PKG_CONFIG_PATH="$(LIBOQS_PREFIX)/lib/pkgconfig:$$PKG_CONFIG_PATH" pkg-config --exists liboqs
+	$(CC) $(CFLAGS) -I$(LABRADOR_DIR) tests/agg-falcon-liboqs-test.c -L. -laggfalcon -Wl,-rpath,'$$ORIGIN/..' -Wl,-rpath,$(LIBOQS_PREFIX)/lib $$(PKG_CONFIG_PATH="$(LIBOQS_PREFIX)/lib/pkgconfig:$$PKG_CONFIG_PATH" pkg-config --cflags --libs liboqs) -o $(SIMD_ROOT)/.build/agg-falcon-liboqs-test
+	$(SIMD_ROOT)/.build/agg-falcon-liboqs-test

@@ -50,10 +50,10 @@ algorithms and proof parameters are unchanged. Record the selected SIMD mode
 with benchmark results: portable timings are not native AVX-512 timings.
 
 The standalone `src/lattice-hash` Makefile accepts the same flags. The upstream
-`src/labrados` submodule Makefile is unmodified; use the root targets above for
-the portable build and its tests. Existing Python Labrador binding declarations
-have a separate known layout mismatch and are not validated by these native
-tests; do not treat a successful native build as validation of those bindings.
+`src/labrados` Makefile is unmodified; use the root targets above for
+the portable build and its tests. `make -C python` checks the Python binding
+structure sizes, alignments and field offsets against the backend before
+building the extension.
 
 The package was tested on Ubuntu 20.04 LTS and RHEL 8.10
 with an 11th Gen Intel Core i7-11850H @ 2.50GHz and
@@ -74,13 +74,10 @@ To reproduce the results from the paper "The LaZer Library: Lattice-Based Zero K
 To reproduce the results from the paper "A Toolkit for Succinct Lattice-Based Zero Knowledge Proofs", check out commit
 `51baa16c4a642ad90b964b9c1592c230aa0c0941`.
 
-To build the lazer C library, from the base directory, run:
-
-`git submodule update --init --recursive`
-
-to clone Labrador's repository and
-
-`make all`
+Labrador is vendored in `src/labrados` from
+`lazer-crypto/labrador` revision `c1ae0e612d5accd9e7d9d1c264951c1afe949c83`,
+with LaZer integration changes. Its upstream license is included in that directory.
+To build the LaZer C library, run `make all` from the base directory.
 
 To build lazer's python module, change to the `python` subdirectory and run:
 
@@ -148,9 +145,19 @@ Running the python demo for LaBRADOR
 ------------------------------------
 An aggregate signature (paper section 6.3) implementation is in the `python` subdirectory.
 
-Run it via:
+From the repository root, run:
 
-`python3 agg_sig.py`
+```
+make -j2 all
+make -C python
+cd python/agg_sig
+python3 -u agg_sig.py
+```
+
+Success requires both `Simple Verify = True` and `Pack Verify = True`.
+The demo defaults to 1,024 signatures and a shared key. It generates Falcon
+preimages and applies its own norm filtering; it does not consume serialized
+Fabric endorsements.
 
 
 Generating the demos' proof parameters from a specification
@@ -172,7 +179,7 @@ Instructions for artifact evaluation and result reproduction
 3. The code for kyber proof in C from sections 3.2, 3.3 was extended by a main function and sample inpts and is available as a runnable demo in `demos/kyber1024/kyber1024-demo`.
 4. The code for kyber proof in python from section 6.1 is available as a runnable demo in `python/kyber1024/kyber1024.py`.
 5. The code for the anonymous credentials from section 6.2 is avalable as a runnable demo in `python/anon_cred/anon_cred.py`.
-6. The code for the aggregate signature from section 6.3 is available as a runnable demo in `python/agg_sig.py`.
+6. The code for the aggregate signature from section 6.3 is available as a runnable demo in `python/agg_sig/agg_sig.py`.
 7. Detailed descriptions of the demos are in the documentation.
 8. If you want to do anything beyond verifying the paper's results, check out the documentation of the python module's interface.
 
