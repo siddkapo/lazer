@@ -159,6 +159,66 @@ The demo defaults to 1,024 signatures and a shared key. It generates Falcon
 preimages and applies its own norm filtering; it does not consume serialized
 Fabric endorsements.
 
+Falcon-512 aggregation Go API
+----------------------------
+
+The `github.com/siddkapo/lazer/golang/aggregation` package wraps the native
+aggregation API through cgo. It accepts real unpadded liboqs Falcon-512
+signatures and runs in the calling process.
+
+```go
+type Mode uint8
+
+const (
+    ModeNaive Mode = iota + 1
+    ModePublicSalt
+    ModeDefault
+    ModeAllSalts // Reserved; returns ErrUnsupported.
+)
+
+type PublicInput struct {
+    PublicKey []byte
+    Message   []byte
+}
+
+type Endorsement struct {
+    PublicInput PublicInput
+    Signature   []byte
+}
+
+type AggregateSignature []byte
+
+func Aggregate(mode Mode, endorsements []Endorsement) (AggregateSignature, error)
+func Verify(mode Mode, inputs []PublicInput, aggregate AggregateSignature) error
+```
+
+`Aggregate` validates the input signatures and returns the serialized aggregate.
+Supply raw 897-byte public keys, the exact full messages signed, and signatures
+at their actual lengths. `Verify` accepts the ordered public inputs and returns
+`nil` on success. Preserve the endorsement order when constructing its inputs.
+The aggregate includes its header and public salts. The wrapper manages native
+memory and returns Go-owned bytes. Keep input slices immutable during calls.
+Errors support `errors.Is` with the package's exported sentinel errors.
+
+`ModeNaive` bundles individual signatures. `ModePublicSalt` produces a joint
+Dachshund/Labrador proof with public salts. `ModeDefault` selects naive through
+the native configured threshold (currently 243), and public-salt above it.
+Pass the mode directly on each call; no setup call is required.
+
+Build and test from the LaZer root on Linux with Go, cgo, and a C compiler:
+
+```sh
+make -j2 libaggfalcon.a
+cd golang/aggregation
+CGO_ENABLED=1 go test ./...
+```
+
+For a local Fabric build, use a Go module `replace` directive pointing to the
+absolute path of `lazer/golang/aggregation`. Build the native archive on the
+target machine before building the Go application. See the
+[Go package instructions](golang/aggregation/README.md) and
+[native API documentation](docs/agg-falcon-native.md) for further details.
+
 
 Generating the demos' proof parameters from a specification
 -----------------------------------------------------------
