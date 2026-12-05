@@ -1,20 +1,22 @@
 # Falcon aggregation Go API
 
 Import `github.com/siddkapo/lazer/golang/aggregation`. Requires Linux, cgo,
-a C compiler, and the native archive built in the LaZer repository root.
-The wrapper statically links `libaggfalcon.a` and runs in the calling process.
+a C compiler, pkg-config, and the native archive installed with
+`make install-aggfalcon`. The wrapper finds `libaggfalcon.a` through
+pkg-config (`aggfalcon`), links it statically, and runs in the calling process.
 
 From the LaZer root:
 
 ```sh
-make -j2 libaggfalcon.a
+make -j2 install-aggfalcon PREFIX=$PWD/.build/aggfalcon
 cd golang/aggregation
-CGO_ENABLED=1 go test ./...
+PKG_CONFIG_PATH=$PWD/../../.build/aggfalcon/lib/pkgconfig CGO_ENABLED=1 go test ./...
 ```
 
-For a local Fabric checkout, add a Go module replacement pointing to the
-absolute path of `lazer/golang/aggregation`. Build the native archive on the
-target machine before building Fabric. The archive is a local build dependency.
+Consumers such as Fabric import the package like any other module, including
+from a vendor directory. Install the native archive with
+`make install-aggfalcon PREFIX=<dir>` on the machine that runs the binaries,
+and set `PKG_CONFIG_PATH=<dir>/lib/pkgconfig` when building them.
 
 ```go
 func Aggregate(mode Mode, endorsements []Endorsement) (AggregateSignature, error)

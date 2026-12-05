@@ -1,10 +1,11 @@
 // Package aggregation wraps LaZer's native Falcon-512 aggregation API.
-// Build libaggfalcon.a before building this package. Calls run in process.
+// Install the native library with `make install-aggfalcon` and add its
+// lib/pkgconfig directory to PKG_CONFIG_PATH before building this package.
+// Calls run in process.
 package aggregation
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../src/labrados
-#cgo LDFLAGS: ${SRCDIR}/../../libaggfalcon.a -lmvec -lm -pthread
+#cgo pkg-config: aggfalcon
 #include <stdlib.h>
 #include "agg_falcon.h"
 */

@@ -432,6 +432,19 @@ libaggfalcon.a: $(SIMD_ROOT)/.build/agg_falcon_combined.o $(FALCON_OBJ_SHARED)
 	$(AR) rcs $@.tmp $^
 	mv $@.tmp $@
 
+# Install the archive, its header and a pkg-config file, so Go (cgo) and C
+# consumers find the library without paths into this checkout.
+PREFIX ?= /usr/local
+.PHONY: install-aggfalcon
+install-aggfalcon: libaggfalcon.a $(LABRADOR_DIR)/agg_falcon.h
+	install -d $(PREFIX)/lib/pkgconfig $(PREFIX)/include
+	install -m 644 libaggfalcon.a $(PREFIX)/lib/
+	install -m 644 $(LABRADOR_DIR)/agg_falcon.h $(PREFIX)/include/
+	printf '%s\n' 'prefix=$(abspath $(PREFIX))' 'libdir=$${prefix}/lib' 'includedir=$${prefix}/include' '' \
+		'Name: aggfalcon' 'Description: LaZer Falcon-512 signature aggregation' 'Version: 3' \
+		'Cflags: -I$${includedir}' 'Libs: -L$${libdir} -laggfalcon -lmvec -lm -pthread' \
+		> $(PREFIX)/lib/pkgconfig/aggfalcon.pc
+
 libaggfalcon.so: $(SIMD_ROOT)/.build/agg_falcon_shared.o $(AGG_PRIVATE_OBJ) $(FALCON_OBJ_SHARED) $(LABRADOR_DIR)/agg_falcon.map
 	$(CC) $(CFLAGS) -shared -Wl,-Bsymbolic -Wl,--version-script=$(LABRADOR_DIR)/agg_falcon.map -o $@ $(SIMD_ROOT)/.build/agg_falcon_shared.o $(AGG_PRIVATE_OBJ) $(FALCON_OBJ_SHARED) $(LABRADOR_LIBS) -pthread
 
