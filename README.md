@@ -205,17 +205,17 @@ Dachshund/Labrador proof with public salts. `ModeDefault` selects naive through
 the native configured threshold (currently 243), and public-salt above it.
 Pass the mode directly on each call; no setup call is required.
 
-Build and test from the LaZer root on Linux with Go, cgo, and a C compiler:
+Build and test from the LaZer root on Linux with Go, cgo, a C compiler, and pkg-config:
 
 ```sh
-make -j2 libaggfalcon.a
+make -j2 install-aggfalcon PREFIX=$PWD/.build/aggfalcon
 cd golang/aggregation
-CGO_ENABLED=1 go test ./...
+PKG_CONFIG_PATH=$PWD/../../.build/aggfalcon/lib/pkgconfig CGO_ENABLED=1 go test ./...
 ```
 
-For a local Fabric build, use a Go module `replace` directive pointing to the
-absolute path of `lazer/golang/aggregation`. Build the native archive on the
-target machine before building the Go application. See the
+Go applications find the installed archive through pkg-config (`aggfalcon`),
+so they can depend on the package as an ordinary or vendored module. Install
+the native archive on the machine that runs the binaries. See the
 [Go package instructions](golang/aggregation/README.md) and
 [native API documentation](docs/agg-falcon-native.md) for further details.
 
